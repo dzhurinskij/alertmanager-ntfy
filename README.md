@@ -21,6 +21,14 @@ webhooks and forwards them as notifications to [ntfy](https://ntfy.sh).
 - `click` = the alert's `generatorURL`.
 - Authentication: `--ntfy-token` (Bearer) or `--ntfy-user`/`--ntfy-password` (Basic).
 
+## Example
+
+A notification produced by the webhook, as seen in the ntfy Android app:
+
+<p align="center">
+  <img src="docs/images/android.jpeg" alt="ntfy notification on Android" width="300">
+</p>
+
 ## Running
 
 ```bash

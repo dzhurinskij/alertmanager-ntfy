@@ -21,6 +21,14 @@
 - `click` = `generatorURL` алерта.
 - Авторизация: `--ntfy-token` (Bearer) или `--ntfy-user`/`--ntfy-password` (Basic).
 
+## Пример
+
+Уведомление, полученное из вебхука, в Android-приложении ntfy:
+
+<p align="center">
+  <img src="docs/images/android.jpeg" alt="Уведомление ntfy на Android" width="300">
+</p>
+
 ## Запуск
 
 ```bash
