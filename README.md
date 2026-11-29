@@ -69,6 +69,97 @@ receivers:
         send_resolved: true
 ```
 
+## Проверка с помощью curl
+
+Health-check — GET на любой путь отвечает `200` и `{"status": "ok"}`:
+
+```bash
+curl -sS http://localhost:8080/
+# {"status": "ok"}
+
+# только код ответа
+curl -sS -o /dev/null -w '%{http_code}\n' http://localhost:8080/
+# 200
+```
+
+Тестовый алерт (firing) в дефолтный топик — `POST /`:
+
+```bash
+curl -sS -X POST http://localhost:8080/ \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "status": "firing",
+    "alerts": [
+      {
+        "status": "firing",
+        "labels": {
+          "alertname": "InstanceDown",
+          "instance": "web-1:9100",
+          "job": "node_exporter",
+          "severity": "critical"
+        },
+        "annotations": {
+          "description": "web-1:9100 has been down for more than 5 minutes."
+        },
+        "startsAt": "2024-05-01T10:00:00Z",
+        "endsAt": "0001-01-01T00:00:00Z",
+        "generatorURL": "http://prometheus:9090/graph?g0.expr=up"
+      }
+    ]
+  }'
+# {"topic": "alertmanager", "status": "ok"}
+```
+
+Топик можно переопределить путём запроса (`POST /<topic>`):
+
+```bash
+curl -sS -X POST http://localhost:8080/alerts-dev \
+  -H 'Content-Type: application/json' \
+  -d '{"alerts": [{"status": "firing", "labels": {"alertname": "Test", "severity": "warning"}}]}'
+# {"topic": "alerts-dev", "status": "ok"}
+```
+
+Resolved-уведомление:
+
+```bash
+curl -sS -X POST http://localhost:8080/alertmanager \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "status": "resolved",
+    "alerts": [
+      {
+        "status": "resolved",
+        "labels": {
+          "alertname": "InstanceDown",
+          "instance": "web-1:9100",
+          "job": "node_exporter",
+          "severity": "critical"
+        },
+        "annotations": {
+          "description": "web-1:9100 is back up."
+        },
+        "endsAt": "2024-05-01T10:07:00Z"
+      }
+    ]
+  }'
+# {"topic": "alertmanager", "status": "ok"}
+```
+
+Коды ошибок:
+
+```bash
+# битый JSON -> 400 {"error": "..."}
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8080/ \
+  -H 'Content-Type: application/json' -d 'not-json'
+# 400
+
+# нет алертов в payload -> 400 {"error": "no alerts in payload"}
+curl -sS -X POST http://localhost:8080/ \
+  -H 'Content-Type: application/json' -d '{"alerts": []}'
+
+# ntfy недоступен/ошибся -> 502 {"error": "failed to publish to ntfy"}
+```
+
 ## Разработка
 
 Тесты (мок-сервер ntfy включён, внешних запросов нет):
