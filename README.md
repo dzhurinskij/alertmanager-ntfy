@@ -1,32 +1,35 @@
 # alertmanager-ntfy
 
-Единственный скрипт на чистой стандартной библиотеке Python, который принимает
-вебхуки [Prometheus Alertmanager](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config)
-и пересылает их как уведомления в [ntfy](https://ntfy.sh).
+[![en](https://img.shields.io/badge/lang-en-red.svg)](https://github.com/dzhurinskij/alertmanager-ntfy/blob/main/README.md)
+[![ru](https://img.shields.io/badge/lang-ru-green.svg)](https://github.com/dzhurinskij/alertmanager-ntfy/blob/main/README.ru.md)
 
-## Как это работает
+A single script built on the pure Python standard library that accepts
+[Prometheus Alertmanager](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config)
+webhooks and forwards them as notifications to [ntfy](https://ntfy.sh).
 
-1. Alertmanager шлёт POST на `http://<host>:<port>/` (или на `/<topic>`).
-2. Скрипт собирает из алертов заголовок `[FIRING] AlertName`, тело (description /
-   message / summary + метки), приоритет и эмодзи-теги.
-3. Уведомление публикуется в ntfy (JSON-публикация, `urllib` — без внешних зависимостей).
+## How it works
 
-- Топик можно задать путём запроса: `POST /my-topic` → уведомление в топик `my-topic`.
-- Приоритет: числовая аннотация (или метка) `priority` (1–5), иначе `severity`
-  (`critical` → 5, `warning` → 4, `info`/иное → 3).
-- Теги: эмодзи по severity (`rotating_light`, `warning`, `information_source`) и статусу (`fire`, `white_check_mark`).
-- `click` = `generatorURL` алерта.
-- Авторизация: `--ntfy-token` (Bearer) или `--ntfy-user`/`--ntfy-password` (Basic).
+1. Alertmanager sends a POST to `http://<host>:<port>/` (or to `/<topic>`).
+2. The script builds from the alerts a title of the form `[FIRING] AlertName`,
+   a body (description / message / summary + labels), a priority and emoji tags.
+3. The notification is published to ntfy (JSON publish via `urllib` — no external dependencies).
 
-## Запуск
+- The topic can be set via the request path: `POST /my-topic` → notification to topic `my-topic`.
+- Priority: a numeric `priority` annotation (or label) (1–5), otherwise `severity`
+  (`critical` → 5, `warning` → 4, `info`/anything else → 3).
+- Tags: emoji by severity (`rotating_light`, `warning`, `information_source`) and status (`fire`, `white_check_mark`).
+- `click` = the alert's `generatorURL`.
+- Authentication: `--ntfy-token` (Bearer) or `--ntfy-user`/`--ntfy-password` (Basic).
+
+## Running
 
 ```bash
 ./alertmanager-ntfy.py --listen 0.0.0.0 --port 8080 --topic alertmanager
 ```
 
-Флаги перекрывают переменные окружения:
+CLI flags override environment variables:
 
-| Флаг | Env | По умолчанию |
+| Flag | Env | Default |
 |---|---|---|
 | `--listen` | `LISTEN_ADDR` | `0.0.0.0` |
 | `--port` | `PORT` | `8080` |
@@ -34,7 +37,7 @@
 | `--topic` | `NTFY_TOPIC` | `alertmanager` |
 | `--ntfy-token` | `NTFY_TOKEN` | — |
 | `--ntfy-user` / `--ntfy-password` | `NTFY_USER` / `NTFY_PASSWORD` | — |
-| `--debug` | — | выключено |
+| `--debug` | — | disabled |
 
 ## Docker
 
@@ -43,7 +46,7 @@ docker build -t alertmanager-ntfy .
 docker run -p 8080:8080 -e NTFY_TOPIC=alertmanager alertmanager-ntfy
 ```
 
-Пример docker-compose:
+Example docker-compose:
 
 ```yaml
 services:
@@ -57,7 +60,7 @@ services:
       # NTFY_TOKEN: tk_xxx
 ```
 
-## Настройка Alertmanager
+## Alertmanager configuration
 
 ```yaml
 route:
@@ -69,20 +72,20 @@ receivers:
         send_resolved: true
 ```
 
-## Проверка с помощью curl
+## Testing with curl
 
-Health-check — GET на любой путь отвечает `200` и `{"status": "ok"}`:
+Health-check — a GET to any path returns `200` and `{"status": "ok"}`:
 
 ```bash
 curl -sS http://localhost:8080/
 # {"status": "ok"}
 
-# только код ответа
+# response code only
 curl -sS -o /dev/null -w '%{http_code}\n' http://localhost:8080/
 # 200
 ```
 
-Тестовый алерт (firing) в дефолтный топик — `POST /`:
+A test alert (firing) to the default topic — `POST /`:
 
 ```bash
 curl -sS -X POST http://localhost:8080/ \
@@ -110,7 +113,7 @@ curl -sS -X POST http://localhost:8080/ \
 # {"topic": "alertmanager", "status": "ok"}
 ```
 
-Топик можно переопределить путём запроса (`POST /<topic>`):
+The topic can be overridden via the request path (`POST /<topic>`):
 
 ```bash
 curl -sS -X POST http://localhost:8080/alerts-dev \
@@ -119,7 +122,7 @@ curl -sS -X POST http://localhost:8080/alerts-dev \
 # {"topic": "alerts-dev", "status": "ok"}
 ```
 
-Resolved-уведомление:
+A resolved notification:
 
 ```bash
 curl -sS -X POST http://localhost:8080/alertmanager \
@@ -145,24 +148,24 @@ curl -sS -X POST http://localhost:8080/alertmanager \
 # {"topic": "alertmanager", "status": "ok"}
 ```
 
-Коды ошибок:
+Error codes:
 
 ```bash
-# битый JSON -> 400 {"error": "..."}
+# broken JSON -> 400 {"error": "..."}
 curl -sS -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8080/ \
   -H 'Content-Type: application/json' -d 'not-json'
 # 400
 
-# нет алертов в payload -> 400 {"error": "no alerts in payload"}
+# no alerts in the payload -> 400 {"error": "no alerts in payload"}
 curl -sS -X POST http://localhost:8080/ \
   -H 'Content-Type: application/json' -d '{"alerts": []}'
 
-# ntfy недоступен/ошибся -> 502 {"error": "failed to publish to ntfy"}
+# ntfy unavailable or errored -> 502 {"error": "failed to publish to ntfy"}
 ```
 
-## Разработка
+## Development
 
-Тесты (мок-сервер ntfy включён, внешних запросов нет):
+Tests (a mock ntfy server is used, no external requests):
 
 ```bash
 python3 -m unittest discover -s tests -v
